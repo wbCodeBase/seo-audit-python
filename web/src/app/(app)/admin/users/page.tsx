@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { PageHeader } from "@/components/ui/page-header";
 import { requireAdmin } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { shortDate } from "@/lib/format";
@@ -45,14 +46,11 @@ export default async function UsersPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-xl font-semibold">Users</h1>
-        <p className="text-sm text-ink-2">
+      <PageHeader eyebrow="Workspace" title="Users" description={<>
           Admins see and manage every client. Client users see only the clients listed against them — viewers can
           look, editors can also manage questions and competitors, managers can also run audits and see that
           client&apos;s spend (within the budget an admin sets).
-        </p>
-      </div>
+      </>} />
 
       <section className="card p-4">
         <h2 className="font-medium">Add a user</h2>

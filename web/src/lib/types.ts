@@ -118,3 +118,47 @@ export const engineInfo = (key: string) => ENGINES.find((e) => e.key === key);
 export const sourceOf = (key: string): Source => engineInfo(key)?.source ?? "api";
 export const appLabel = (app: string) => engineInfo(app)?.label ?? app;
 export const SOURCE_LABEL: Record<Source, string> = { observed: "Real user view", api: "API estimate" };
+
+/** "What to fix" (geo/fixes.py, table fixes). */
+export type FixKind = "citation_gap" | "content_gap" | "losing_ground" | "crawler_blocked";
+export type FixStatus = "open" | "in_progress" | "done" | "ignored";
+export type FixImpact = "high" | "medium" | "low";
+
+export interface FixEvidence {
+  answers_affected?: number;
+  answer_ids?: string[];
+  questions?: { id: number; text: string }[];
+  question?: { id: number; text: string };
+  competitors?: { name: string; count: number }[];
+  engines?: { key: string; label: string; count: number }[];
+  urls?: { url: string; title: string; count: number }[];
+  cited_domains?: { domain: string; count: number }[];
+  engine?: { key: string; label: string };
+  rate_now?: number;
+  rate_before?: number;
+  answers_now?: number;
+  answers_before?: number;
+  questions_lost?: { id: number; text: string }[];
+  competitors_gaining?: { name: string; change: number }[];
+  robots_url?: string;
+  bots?: { bot: string; what: string }[];
+  robots_lines?: string[];
+}
+
+export interface Fix {
+  id: number;
+  client_id: number;
+  kind: FixKind;
+  key: string;
+  title: string;
+  detail: string;
+  recommendation: string;
+  impact: FixImpact;
+  score: number;
+  evidence: FixEvidence;
+  status: FixStatus;
+  status_changed_at: string | null;
+  active: boolean;
+  first_seen_at: string;
+  last_seen_at: string;
+}

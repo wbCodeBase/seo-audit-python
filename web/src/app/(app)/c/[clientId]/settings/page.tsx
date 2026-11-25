@@ -3,17 +3,25 @@ import { requireAdmin, requireClient } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { dateTime } from "@/lib/format";
 import { shiftDays, todayIST } from "@/lib/filters";
+import { REAL_VIEW_ENABLED, VISIBLE_ENGINES } from "@/lib/features";
+import { appLabel, SOURCE_LABEL } from "@/lib/types";
 import { ActionForm } from "@/components/action-form";
+import { PageHeader } from "@/components/ui/page-header";
+import { Panel } from "@/components/ui/panel";
+import { EmptyState } from "@/components/ui/empty-state";
 import { updateClient, updateTracking } from "./actions";
-import { ENGINES, SOURCE_LABEL } from "@/lib/types";
 
 export const metadata: Metadata = { title: "Settings" };
 
 type RunRow = { id: string; trigger: string; status: string; started_at: string; finished_at: string | null };
 
-const STATUS: Record<string, string> = {
-  done: "Done", partial: "Partly done", failed: "Failed", running: "Running / unfinished",
+const STATUS: Record<string, { label: string; cls: string }> = {
+  done: { label: "Done", cls: "badge-good" },
+  partial: { label: "Partly done", cls: "badge-warn" },
+  failed: { label: "Failed", cls: "badge-bad" },
+  running: { label: "Running / unfinished", cls: "badge-accent" },
 };
+const label = (key: string) => (REAL_VIEW_ENABLED ? appLabel(key) : appLabel(key).replace(" · API", ""));
 
 export default async function SettingsPage(props: PageProps<"/c/[clientId]/settings">) {
   const { clientId } = await props.params;
@@ -41,111 +49,112 @@ export default async function SettingsPage(props: PageProps<"/c/[clientId]/setti
     ? await supabase.from("runs").select("id, trigger, status, started_at, finished_at")
         .in("id", [...perRun.keys()]).order("started_at", { ascending: false }).limit(30)
     : { data: [] as RunRow[] };
+  const enabled = (full?.engines as string[] | undefined) ?? [];
+  const groups = REAL_VIEW_ENABLED ? (["observed", "api"] as const) : (["api"] as const);
 
   return (
-    <div className="space-y-4">
-      <section className="card p-4">
-        <h2 className="mb-3 font-medium">Client details</h2>
-        <ActionForm action={updateClient.bind(null, client.id)} className="grid gap-3 md:grid-cols-2">
-          <div>
-            <label className="label" htmlFor="s-name">Name</label>
-            <input id="s-name" name="name" required defaultValue={client.name} className="input" />
-          </div>
-          <div>
-            <label className="label" htmlFor="s-domain">Domain</label>
-            <input id="s-domain" name="domain" required defaultValue={client.domain} className="input" />
-          </div>
-          <div>
-            <label className="label" htmlFor="s-brand">Brand name (as written in answers)</label>
-            <input id="s-brand" name="brand" defaultValue={client.brand ?? ""} className="input" />
-          </div>
-          <div>
-            <label className="label" htmlFor="s-aliases">Other names (comma-separated)</label>
-            <input id="s-aliases" name="aliases" defaultValue={((full?.aliases as string[]) ?? []).join(", ")}
-              className="input" placeholder="WhiteBunnie, White Bunnie Digital" />
-          </div>
-          <p className="text-xs text-muted md:col-span-2">
-            Other names count as your brand when the AI writes them, e.g. spellings without a space or an older name.
-            If this client also comes from the Google Sheet, its name must match the sheet&apos;s Project column.
-          </p>
-          <div className="md:col-span-2"><button className="btn-primary">Save</button></div>
-        </ActionForm>
-      </section>
+    <div className="space-y-5">
+      <PageHeader title="Settings" description="Client details, which AI apps to track, the monthly budget and run history." />
 
-      <section className="card p-4">
-        <h2 className="font-medium">Engines &amp; budget</h2>
-        <p className="mb-3 text-sm text-ink-2">
-          <strong>Real user view</strong> engines capture exactly what people see in ChatGPT, Gemini and Google — about
-          half a cent per answer, and the most accurate. <strong>API estimate</strong> engines ask the vendors&apos;
-          developer APIs — several cents per answer, and they often differ from the real apps. Check “API vs real” to
-          see how much they disagree for this client.
-        </p>
-        <ActionForm action={updateTracking.bind(null, client.id)} className="space-y-3">
-          <div className="grid gap-4 sm:grid-cols-2">
-            {(["observed", "api"] as const).map((src) => (
-              <fieldset key={src} className="space-y-1 text-sm">
-                <legend className="label">{SOURCE_LABEL[src]}</legend>
-                {ENGINES.filter((e) => e.source === src).map((e) => {
-                  const enabled = (full?.engines as string[] | undefined) ?? [];
-                  return (
-                    <label key={e.key} className="flex items-center gap-2">
-                      <input type="checkbox" name="engines" value={e.key}
-                        defaultChecked={enabled.length === 0 || enabled.includes(e.key)} /> {e.label}
+      <div className="grid gap-5 lg:grid-cols-2">
+        <Panel title="Client details" description="How we recognise this brand in AI answers">
+          <ActionForm action={updateClient.bind(null, client.id)} className="grid gap-4">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <label className="label" htmlFor="s-name">Name</label>
+                <input id="s-name" name="name" required defaultValue={client.name} className="input" />
+              </div>
+              <div>
+                <label className="label" htmlFor="s-domain">Domain</label>
+                <input id="s-domain" name="domain" required defaultValue={client.domain} className="input" />
+              </div>
+            </div>
+            <div>
+              <label className="label" htmlFor="s-brand">Brand name (as written in answers)</label>
+              <input id="s-brand" name="brand" defaultValue={client.brand ?? ""} className="input" />
+            </div>
+            <div>
+              <label className="label" htmlFor="s-aliases">Other names (comma-separated)</label>
+              <input id="s-aliases" name="aliases" defaultValue={((full?.aliases as string[]) ?? []).join(", ")}
+                className="input" placeholder="WhiteBunnie, White Bunnie Digital" />
+              <p className="mt-1.5 text-xs text-muted">
+                Other spellings or older names that should count as your brand. If this client also comes from the
+                Google Sheet, its name must match the sheet&apos;s Project column.
+              </p>
+            </div>
+            <div><button className="btn-primary">Save details</button></div>
+          </ActionForm>
+        </Panel>
+
+        <Panel title="AI apps & budget" description="Where we ask this client's questions, and the monthly spending cap">
+          <ActionForm action={updateTracking.bind(null, client.id)} className="space-y-4">
+            <div className="grid gap-3 sm:grid-cols-2">
+              {groups.map((src) => (
+                <fieldset key={src} className="space-y-2 text-sm">
+                  <legend className="label">{REAL_VIEW_ENABLED ? SOURCE_LABEL[src] : "AI apps"}</legend>
+                  {VISIBLE_ENGINES.filter((e) => e.source === src).map((e) => (
+                    <label key={e.key} className="flex items-center gap-2.5 rounded-lg border border-line px-3 py-2 hover:bg-surface-2">
+                      <input type="checkbox" name="engines" value={e.key} className="accent-[var(--accent)]"
+                        defaultChecked={enabled.length === 0 || enabled.includes(e.key)} />
+                      <span className="font-medium">{label(e.key)}</span>
                     </label>
+                  ))}
+                </fieldset>
+              ))}
+            </div>
+            <div className="max-w-xs">
+              <label className="label" htmlFor="s-budget">Monthly budget (USD, empty = no cap)</label>
+              <input id="s-budget" name="budget" type="number" min="0" step="0.5" className="input"
+                defaultValue={(full?.monthly_budget_usd as number | null) ?? ""} placeholder="e.g. 25" />
+            </div>
+            <p className="text-xs text-muted">
+              {REAL_VIEW_ENABLED
+                ? "Real-user engines also need DATAFORSEO_LOGIN / DATAFORSEO_PASSWORD on the engine server. When the budget would be passed, real-user answers are kept and API ones dropped first."
+                : "Each answer is asked through the official ChatGPT and Claude APIs with web search on. A run stops before it would pass the budget."}
+            </p>
+            <button className="btn-primary">Save</button>
+          </ActionForm>
+        </Panel>
+      </div>
+
+      <Panel title="Run history" description="Last 60 days · nightly runs start at 21:00 IST; Run now appears here too" flush>
+        {(runs ?? []).length === 0 ? (
+          <EmptyState title="No runs yet" icon="▷">Press Run now at the top of the page to collect answers.</EmptyState>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[680px]">
+              <thead>
+                <tr>
+                  <th className="th">Started</th>
+                  <th className="th">How</th>
+                  <th className="th">Status</th>
+                  <th className="th text-right">Answers</th>
+                  <th className="th text-right">Failed</th>
+                  <th className="th">AI apps</th>
+                </tr>
+              </thead>
+              <tbody>
+                {((runs ?? []) as RunRow[]).map((r) => {
+                  const c = perRun.get(r.id)!;
+                  const s = STATUS[r.status] ?? { label: r.status, cls: "badge-neutral" };
+                  return (
+                    <tr key={r.id}>
+                      <td className="td whitespace-nowrap">{dateTime(r.started_at)}</td>
+                      <td className="td">{r.trigger === "cron" ? "Nightly" : r.trigger === "import" ? "Imported" : "Run now"}</td>
+                      <td className="td"><span className={`badge ${s.cls}`}>{s.label}</span></td>
+                      <td className="td text-right tabular-nums">{c.answers}</td>
+                      <td className={`td text-right tabular-nums ${c.errors ? "font-medium text-critical-ink" : "text-muted"}`}>{c.errors}</td>
+                      <td className="td">
+                        <div className="flex flex-wrap gap-1">{[...c.apps].sort().map((a) => <span key={a} className="chip">{label(a)}</span>)}</div>
+                      </td>
+                    </tr>
                   );
                 })}
-              </fieldset>
-            ))}
+              </tbody>
+            </table>
           </div>
-          <div className="max-w-xs">
-            <label className="label" htmlFor="s-budget">Monthly budget (USD, empty = no cap)</label>
-            <input id="s-budget" name="budget" type="number" min="0" step="0.5" className="input"
-              defaultValue={(full?.monthly_budget_usd as number | null) ?? ""} placeholder="e.g. 25" />
-          </div>
-          <p className="text-xs text-muted">
-            Real-user engines also need DATAFORSEO_LOGIN / DATAFORSEO_PASSWORD on the engine project; engines without
-            credentials are skipped. When the budget would be passed, real-user answers are kept and API ones dropped first.
-          </p>
-          <button className="btn-primary">Save</button>
-        </ActionForm>
-      </section>
-
-      <section className="card overflow-x-auto">
-        <h2 className="px-4 pt-4 font-medium">Run history (last 60 days)</h2>
-        <p className="px-4 text-sm text-ink-2">
-          Nightly runs start at 21:00 IST. “Run now” runs appear here too.
-        </p>
-        <table className="mt-2 w-full min-w-[640px]">
-          <thead>
-            <tr>
-              <th className="th">Started</th>
-              <th className="th">How</th>
-              <th className="th">Status</th>
-              <th className="th text-right">Answers</th>
-              <th className="th text-right">Failed</th>
-              <th className="th">AI apps</th>
-            </tr>
-          </thead>
-          <tbody>
-            {((runs ?? []) as RunRow[]).map((r) => {
-              const c = perRun.get(r.id)!;
-              return (
-                <tr key={r.id}>
-                  <td className="td">{dateTime(r.started_at)}</td>
-                  <td className="td">{r.trigger === "cron" ? "Nightly" : r.trigger === "import" ? "Imported" : "Run now"}</td>
-                  <td className="td">{STATUS[r.status] ?? r.status}</td>
-                  <td className="td text-right tabular-nums">{c.answers}</td>
-                  <td className={`td text-right tabular-nums ${c.errors ? "text-critical-ink" : ""}`}>{c.errors}</td>
-                  <td className="td">{[...c.apps].sort().join(", ")}</td>
-                </tr>
-              );
-            })}
-            {(runs ?? []).length === 0 && (
-              <tr><td className="td text-ink-2" colSpan={6}>No runs in the last 60 days. Use “Run now”.</td></tr>
-            )}
-          </tbody>
-        </table>
-      </section>
+        )}
+      </Panel>
     </div>
   );
 }

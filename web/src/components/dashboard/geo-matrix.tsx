@@ -7,7 +7,7 @@ import { dateTime } from "@/lib/format";
  * Status colours always come with an icon and a word, never colour alone.
  */
 export function GeoMatrix({ cells, apps, clientId }: { cells: MatrixCell[]; apps: string[]; clientId: number }) {
-  if (cells.length === 0) return <p className="text-sm text-ink-2">No answers in this period.</p>;
+  if (cells.length === 0) return <p className="px-5 py-10 text-center text-sm text-ink-2">No answers in this period.</p>;
 
   const questions = new Map<number, { text: string; topic: string | null }>();
   const byKey = new Map<string, MatrixCell>();
@@ -22,14 +22,14 @@ export function GeoMatrix({ cells, apps, clientId }: { cells: MatrixCell[]; apps
         <thead>
           <tr>
             <th className="th">Question</th>
-            {apps.map((a) => <th key={a} className="th w-36">{appLabel(a)}</th>)}
+            {apps.map((a) => <th key={a} className="th w-36">{appLabel(a).replace(" · API", "")}</th>)}
           </tr>
         </thead>
         <tbody>
           {[...questions.entries()].map(([qid, q]) => (
             <tr key={qid}>
               <td className="td">
-                <div className="line-clamp-2">{q.text}</div>
+                <div className="line-clamp-2 font-medium">{q.text}</div>
                 {q.topic && <span className="chip mt-1">{q.topic}</span>}
               </td>
               {apps.map((a) => {
@@ -41,7 +41,7 @@ export function GeoMatrix({ cells, apps, clientId }: { cells: MatrixCell[]; apps
                     <Link
                       href={`/c/${clientId}/answers?answer=${c.answer_id}`}
                       title={`Latest answer ${dateTime(c.answered_at)}${c.mention_position ? ` · named #${c.mention_position} in the answer` : ""}${c.estimated ? " (imported history: named = cited)" : ""}`}
-                      className={`flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium ${
+                      className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium transition-opacity hover:opacity-80 ${
                         c.named ? "bg-good-wash text-good-ink" : "bg-critical-wash text-critical-ink"
                       }`}
                     >
@@ -56,7 +56,7 @@ export function GeoMatrix({ cells, apps, clientId }: { cells: MatrixCell[]; apps
           ))}
         </tbody>
       </table>
-      <p className="mt-2 text-xs text-muted">Each cell is the latest answer in the period; click to read it.</p>
+      
     </div>
   );
 }

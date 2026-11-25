@@ -26,17 +26,17 @@ export function TrendChart({ rows }: { rows: MetricsRow[] }) {
       <LineChart
         responsive
         data={data}
-        style={{ width: "100%", height: 260 }}
+        style={{ width: "100%", height: 280 }}
         margin={{ top: 8, right: 16, bottom: 0, left: -16 }}
       >
-        <CartesianGrid stroke="var(--line)" vertical={false} />
+        <CartesianGrid stroke="var(--line)" strokeDasharray="3 3" vertical={false} />
         <XAxis dataKey="label" tick={{ fill: "var(--muted)", fontSize: 12 }} tickLine={false}
           axisLine={{ stroke: "var(--axis)" }} minTickGap={24} />
         <YAxis domain={[0, 100]} ticks={[0, 25, 50, 75, 100]} tick={{ fill: "var(--muted)", fontSize: 12 }}
           tickLine={false} axisLine={false} />
         <Tooltip
           cursor={{ stroke: "var(--axis)" }}
-          contentStyle={{ background: "var(--surface)", border: "1px solid var(--line)", borderRadius: 8, fontSize: 12 }}
+          contentStyle={{ background: "var(--surface)", border: "1px solid var(--line)", borderRadius: 10, fontSize: 12, boxShadow: "0 8px 24px rgba(16,24,40,.12)" }}
           labelStyle={{ color: "var(--ink)", fontWeight: 600 }}
           itemStyle={{ color: "var(--ink-2)" }}
           formatter={(value, name) => {
@@ -45,7 +45,7 @@ export function TrendChart({ rows }: { rows: MetricsRow[] }) {
             return [s ? s.fmt(v) : String(value), name];
           }}
         />
-        <Legend iconType="plainline" wrapperStyle={{ fontSize: 12, color: "var(--ink-2)" }} />
+        <Legend verticalAlign="top" align="right" iconType="circle" iconSize={8} wrapperStyle={{ fontSize: 12, color: "var(--ink-2)", paddingBottom: 8 }} />
         {SERIES.map((s) => (
           <Line key={s.key} type="monotone" dataKey={s.key} name={s.name} stroke={s.color} strokeWidth={2}
             dot={data.length <= 31 ? { r: 3, strokeWidth: 0, fill: s.color } : false}
@@ -55,7 +55,7 @@ export function TrendChart({ rows }: { rows: MetricsRow[] }) {
       </LineChart>
 
       <details className="mt-2 text-sm">
-        <summary className="cursor-pointer text-ink-2">Show as table</summary>
+        <summary className="cursor-pointer text-xs font-medium text-accent">Show as table</summary>
         <div className="mt-2 max-h-64 overflow-auto">
           <table className="w-full">
             <thead>

@@ -1,35 +1,36 @@
-import Link from "next/link";
+import { Suspense } from "react";
+import { cookies } from "next/headers";
 import { getViewer } from "@/lib/auth";
-import { ClientSwitcher } from "@/components/client-switcher";
+import { createClient } from "@/lib/supabase/server";
+import { Sidebar } from "@/components/shell/sidebar";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const viewer = await getViewer();
+  const theme = (await cookies()).get("theme")?.value === "dark" ? "dark" : "light";
+
+  // Open "What to fix" items per client, for the sidebar badge. RLS limits
+  // this to the viewer's clients; a missing table (migration not run yet)
+  // just means no badges.
+  const openFixes: Record<number, number> = {};
+  const supabase = await createClient();
+  const { data } = await supabase.from("fixes").select("client_id").eq("status", "open").eq("active", true);
+  for (const r of data ?? []) openFixes[r.client_id] = (openFixes[r.client_id] ?? 0) + 1;
+
   return (
-    <div className="flex flex-1 flex-col">
-      <header className="border-b border-line bg-surface">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 sm:px-6">
-          <Link href="/" className="font-semibold">AI Visibility</Link>
-          {viewer.clients.length > 0 && (
-            <ClientSwitcher clients={viewer.clients.map(({ id, name }) => ({ id, name }))} />
-          )}
-          <nav className="ml-auto flex items-center gap-3 text-sm">
-            {viewer.role === "admin" && (
-              <>
-                <Link href="/clients" className="text-ink-2 hover:text-ink">Clients</Link>
-                <Link href="/admin/users" className="text-ink-2 hover:text-ink">Users</Link>
-                <Link href="/admin/usage" className="text-ink-2 hover:text-ink">Usage</Link>
-              </>
-            )}
-            <Link href="/account" className="hidden text-muted hover:text-ink sm:inline" title="Account and password">
-              {viewer.email}
-            </Link>
-            <form action="/auth/signout" method="post">
-              <button className="btn">Sign out</button>
-            </form>
-          </nav>
-        </div>
-      </header>
-      <div className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6">{children}</div>
+    <div className="flex min-h-screen flex-1 flex-col lg:flex-row">
+      <Suspense fallback={<aside className="hidden w-64 shrink-0 border-r border-line bg-sidebar lg:block" />}>
+        <Sidebar
+          role={viewer.role}
+          memberRoles={viewer.memberRoles}
+          clients={viewer.clients.map(({ id, name, domain }) => ({ id, name, domain }))}
+          openFixes={openFixes}
+          email={viewer.email}
+          theme={theme}
+        />
+      </Suspense>
+      <main className="min-w-0 flex-1">
+        <div className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8">{children}</div>
+      </main>
     </div>
   );
 }

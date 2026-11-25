@@ -5,6 +5,7 @@ import { canEdit, getViewer } from "@/lib/auth";
 import { friendlyError, type ActionResult } from "@/lib/action-result";
 import { createClient } from "@/lib/supabase/server";
 import { ENGINE_KEYS } from "@/lib/types";
+import { VISIBLE_ENGINES } from "@/lib/features";
 
 const FUNNEL = new Set(["TOFU", "MOFU", "BOFU"]);
 const APPS = new Set(ENGINE_KEYS);
@@ -47,7 +48,7 @@ export async function addQuestion(clientId: number, _: ActionResult, formData: F
     funnel_stage: FUNNEL.has(funnel) ? funnel : null,
     tags,
     active: true,
-    ai_apps: aiApps.length === APPS.size ? [] : aiApps,
+    ai_apps: VISIBLE_ENGINES.every((e) => aiApps.includes(e.key)) ? [] : aiApps,
     ...scheduleFields(formData),
     source: "platform",
     created_at: now,
@@ -108,7 +109,7 @@ export async function updateQuestion(clientId: number, questionId: number, _: Ac
       topic: String(formData.get("topic") ?? "").trim() || null,
       funnel_stage: FUNNEL.has(funnel) ? funnel : null,
       tags,
-      ai_apps: aiApps.length === APPS.size ? [] : aiApps,
+      ai_apps: VISIBLE_ENGINES.every((e) => aiApps.includes(e.key)) ? [] : aiApps,
       ...scheduleFields(formData),
       updated_at: new Date().toISOString(),
     })

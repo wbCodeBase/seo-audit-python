@@ -1,12 +1,11 @@
 import { requireClient } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
-import { SectionNav } from "@/components/section-nav";
 import { RunNow } from "@/components/run-now";
+import { ExternalIcon } from "@/components/shell/icons";
 
 export default async function ClientLayout(props: LayoutProps<"/c/[clientId]">) {
   const { clientId } = await props.params;
-  const { viewer, client, editable, manageable } = await requireClient(clientId);
-  const isAdmin = viewer.role === "admin";
+  const { client, editable, manageable } = await requireClient(clientId);
 
   let activeQuestions = 0;
   if (manageable) {
@@ -19,20 +18,31 @@ export default async function ClientLayout(props: LayoutProps<"/c/[clientId]">) 
     activeQuestions = count ?? 0;
   }
 
+  let hue = 0;
+  for (const ch of client.name) hue = (hue * 31 + ch.charCodeAt(0)) % 360;
+
   return (
     <div className="space-y-6">
-      <div className="space-y-3">
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <h1 className="text-xl font-semibold">{client.name}</h1>
-            <p className="text-sm text-ink-2">
-              {client.domain}
-              {client.brand ? ` · brand “${client.brand}”` : ""}
-              {!editable && <span className="chip ml-2">View only</span>}
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-3">
-            <SectionNav base={`/c/${client.id}`} admin={isAdmin} manager={manageable} />
+      <header className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex min-w-0 items-center gap-3">
+            <span
+              aria-hidden
+              className="grid size-11 shrink-0 place-items-center rounded-xl text-lg font-semibold text-white shadow-card"
+              style={{ background: `linear-gradient(135deg, hsl(${hue} 60% 50%), hsl(${(hue + 40) % 360} 60% 42%))` }}
+            >
+              {(client.name.trim()[0] ?? "?").toUpperCase()}
+            </span>
+            <div className="min-w-0">
+              <h1 className="truncate text-xl font-semibold tracking-tight">{client.name}</h1>
+              <div className="mt-0.5 flex flex-wrap items-center gap-2 text-sm text-ink-2">
+                <a href={`https://${client.domain}`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 hover:text-accent">
+                  {client.domain} <ExternalIcon className="size-3" />
+                </a>
+                {client.brand && <span className="chip">Brand: {client.brand}</span>}
+                {!editable && <span className="chip">View only</span>}
+              </div>
+            </div>
           </div>
         </div>
         {manageable && (
@@ -40,7 +50,7 @@ export default async function ClientLayout(props: LayoutProps<"/c/[clientId]">) 
             <RunNow clientId={client.id} activeQuestions={activeQuestions} />
           </div>
         )}
-      </div>
+      </header>
       {props.children}
     </div>
   );

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { PageHeader } from "@/components/ui/page-header";
 import { redirect } from "next/navigation";
 import { requireClient } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
@@ -32,7 +33,8 @@ export default async function UsagePage(props: PageProps<"/c/[clientId]/usage">)
   const used = budget ? Math.min(100, (100 * spent) / budget) : null;
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
+      <PageHeader title="Usage" description="What this client's AI answers cost this month, against its budget." />
       {error && <p className="rounded-lg bg-critical-wash px-3 py-2 text-sm text-critical-ink">{error.message}</p>}
       <div className="grid gap-3 md:grid-cols-3">
         <section className="card p-4">

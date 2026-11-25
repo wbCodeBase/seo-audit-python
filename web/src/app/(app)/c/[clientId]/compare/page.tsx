@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { requireClient } from "@/lib/auth";
+import { REAL_VIEW_ENABLED } from "@/lib/features";
 import { createClient } from "@/lib/supabase/server";
 import { parseFilters } from "@/lib/filters";
 import { compare, type Cell, type CompareAnswer, type Verdict } from "@/lib/compare";
@@ -39,6 +41,7 @@ function CellView({ cell, clientId }: { cell?: Cell; clientId: number }) {
 export default async function ComparePage(props: PageProps<"/c/[clientId]/compare">) {
   const { clientId } = await props.params;
   const { client } = await requireClient(clientId);
+  if (!REAL_VIEW_ENABLED) redirect(`/c/${client.id}`);   // real user view is on hold
   const filters = parseFilters(await props.searchParams);
   const supabase = await createClient();
 

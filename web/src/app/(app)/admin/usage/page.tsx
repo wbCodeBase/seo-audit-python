@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { PageHeader } from "@/components/ui/page-header";
 import Link from "next/link";
 import { requireAdmin } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
@@ -29,11 +30,9 @@ export default async function AdminUsagePage() {
   const total = [...byClient.values()].reduce((s, c) => s + c.real + c.api, 0);
 
   return (
-    <div className="space-y-4">
-      <div>
-        <h1 className="text-xl font-semibold">Usage this month</h1>
-        <p className="text-sm text-ink-2">{usd(total)} across all clients since {monthStart} (IST).</p>
-      </div>
+    <div className="space-y-5">
+      <PageHeader eyebrow="Workspace" title="Spend this month"
+        description={<>{usd(total)} across all clients since {monthStart} (IST).</>} />
       {error && <p className="rounded-lg bg-critical-wash px-3 py-2 text-sm text-critical-ink">{error.message}</p>}
       <section className="card overflow-x-auto">
         <table className="w-full min-w-[640px]">

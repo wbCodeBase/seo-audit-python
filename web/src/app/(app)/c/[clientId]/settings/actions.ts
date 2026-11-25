@@ -5,6 +5,7 @@ import { requireAdmin } from "@/lib/auth";
 import { friendlyError, type ActionResult } from "@/lib/action-result";
 import { createClient } from "@/lib/supabase/server";
 import { ENGINE_KEYS } from "@/lib/types";
+import { VISIBLE_ENGINES } from "@/lib/features";
 
 const cleanDomain = (v: string) =>
   v.trim().toLowerCase().replace(/^https?:\/\//, "").replace(/^www\./, "").split("/")[0];
@@ -40,7 +41,7 @@ export async function updateTracking(clientId: number, _: ActionResult, formData
   }
   const supabase = await createClient();
   const { error } = await supabase.from("clients").update({
-    engines: picked.length === ENGINE_KEYS.length ? [] : picked,
+    engines: VISIBLE_ENGINES.every((e) => picked.includes(e.key)) ? [] : picked,
     monthly_budget_usd: budget,
     updated_at: new Date().toISOString(),
   }).eq("id", clientId);

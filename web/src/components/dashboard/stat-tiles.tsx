@@ -10,13 +10,22 @@ const HELP = {
 };
 
 function Tile({
-  label, value, help, note, primary = false,
-}: { label: string; value: string; help: string; note?: string; primary?: boolean }) {
+  label, value, help, note, primary = false, meter,
+}: { label: string; value: string; help: string; note?: string; primary?: boolean; meter?: number | null }) {
+  const m = meter == null ? null : Math.max(0, Math.min(100, meter));
   return (
-    <div className={`card p-4 ${primary ? "border-accent" : ""}`} title={help}>
-      <div className="text-sm text-ink-2">{label}</div>
-      <div className="mt-1 text-3xl font-semibold tracking-tight">{value}</div>
-      <div className="mt-1 min-h-4 text-xs text-muted">{note ?? ""}</div>
+    <div
+      className={`card relative overflow-hidden p-4 ${primary ? "border-accent/40 bg-linear-to-br from-accent/10 via-surface to-surface" : ""}`}
+      title={help}
+    >
+      <div className="eyebrow">{label}</div>
+      <div className={`mt-1.5 font-semibold tracking-tight tabular-nums ${primary ? "text-4xl text-accent" : "text-3xl"}`}>{value}</div>
+      {m != null && (
+        <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-surface-2" aria-hidden>
+          <div className={`h-full rounded-full ${primary ? "bg-accent" : "bg-series-1/70"}`} style={{ width: `${m}%` }} />
+        </div>
+      )}
+      <div className="mt-1.5 min-h-4 text-xs text-muted">{note ?? ""}</div>
     </div>
   );
 }
@@ -34,12 +43,12 @@ export function StatTiles({ total }: { total: MetricsRow | null }) {
 
   return (
     <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-5">
-      <Tile label="Visibility score" value={score(t?.visibility_score)} help={HELP.visibility} note={visibilityNote} primary />
-      <Tile label="Mention rate" value={pct(t?.mention_rate)} help={HELP.mention}
+      <Tile label="Visibility score" value={score(t?.visibility_score)} help={HELP.visibility} note={visibilityNote} primary meter={t?.visibility_score} />
+      <Tile label="Mention rate" value={pct(t?.mention_rate)} help={HELP.mention} meter={t?.mention_rate}
         note={t ? `${t.answers_naming_us} of ${t.answers} answers name you` : undefined} />
-      <Tile label="Share of voice" value={pct(t?.share_of_voice)} help={HELP.sov} />
-      <Tile label="Position score" value={score(t?.position_score)} help={HELP.position} />
-      <Tile label="Coverage" value={pct(t?.coverage)} help={HELP.coverage}
+      <Tile label="Share of voice" value={pct(t?.share_of_voice)} help={HELP.sov} meter={t?.share_of_voice} />
+      <Tile label="Position score" value={score(t?.position_score)} help={HELP.position} meter={t?.position_score} />
+      <Tile label="Coverage" value={pct(t?.coverage)} help={HELP.coverage} meter={t?.coverage}
         note={t?.citation_rate != null ? `Cited in ${pct(t.citation_rate)} of answers` : undefined} />
     </div>
   );
