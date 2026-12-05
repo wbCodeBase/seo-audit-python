@@ -17,9 +17,15 @@ services:
     build:
       context: .
       dockerfile: deploy/api.Dockerfile
+      args:
+        WITH_BROWSER: ${WITH_BROWSER:-0}      # 1 = Chromium for Live check browser engines
     env_file: .env
     restart: unless-stopped
     expose: ["8000"]
+    shm_size: "1gb"                         # Chromium needs more than Docker's 64 MB default
+    volumes:
+      - ./.browser-profiles:/app/.browser-profiles   # signed-in sessions (copied from your PC)
+      - ./.browser-debug:/app/.browser-debug         # screenshots when a page misbehaves
 
   web:
     build:

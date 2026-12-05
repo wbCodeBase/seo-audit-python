@@ -296,4 +296,12 @@ def finish(run_id, metrics=True, settings=None, client_id=None):
     if metrics:
         from geo import metrics as metrics_mod
         out["metrics"] = metrics_mod.run(settings=settings)
+        # Refresh this client's "What to fix" from the new answers; never fail the run over it.
+        cid = stats.get("client_id")
+        if cid:
+            try:
+                from geo import fixes
+                out["fixes"] = fixes.refresh(client_id=cid, settings=settings)
+            except Exception as e:
+                out["fixes"] = {"ok": False, "error": f"{type(e).__name__}: {e}"}
     return out

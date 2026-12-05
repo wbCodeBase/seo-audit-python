@@ -9,6 +9,10 @@ a small piece of work so it stays well inside the serverless time limit:
   {"action": "task",   "run_id": "...", "question_id": 12, "app": "claude", "repeat": 1}
                                                             → one AI answer saved
   {"action": "finish", "run_id": "...", "metrics": true}    → run closed, sheet + metrics updated
+  {"action": "fixes_refresh", "client_id": 5}                → rebuild that client's "What to fix" list
+  {"action": "live_engines"}                                → engines the Live check tool can use
+  {"action": "live_check", "prompt": "...", "engine": "chatgpt_browser", "client_id": 5}
+                                                            → one ad-hoc answer, brands marked, NOT saved
 
 Auth: header "Authorization: Bearer <CRON_SECRET>" (server-to-server only —
 the browser never sees the secret; the web app checks the user is an admin
@@ -77,6 +81,19 @@ class handler(BaseHTTPRequestHandler):
                     raise ValueError("run_id must be a string")
                 result = jobs.finish(body["run_id"], metrics=bool(body.get("metrics", True)),
                                      client_id=_int(body, "client_id") if "client_id" in body else None)
+            elif action == "fixes_refresh":
+                from geo import fixes
+                result = fixes.refresh(client_id=_int(body, "client_id"))
+            elif action == "live_engines":
+                from geo import live
+                result = {"ok": True, "engines": live.engines()}
+            elif action == "live_check":
+                # Ad-hoc prompt on one engine; nothing is saved (geo/live.py).
+                from geo import live
+                if not isinstance(body.get("prompt"), str) or not isinstance(body.get("engine"), str):
+                    raise ValueError("prompt and engine must be strings")
+                result = live.check(body["prompt"], body["engine"],
+                                    client_id=_int(body, "client_id") if "client_id" in body else None)
             else:
                 return self._json(400, {"ok": False, "error": "Unknown action"})
         except ValueError as e:

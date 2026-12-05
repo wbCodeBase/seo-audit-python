@@ -7,3 +7,7 @@ __pycache__/
 node_modules/
 .venv/
 .pytest_cache/
+
+# Browser engine sessions (signed-in cookies) and failure screenshots
+.browser-profiles/
+.browser-debug/

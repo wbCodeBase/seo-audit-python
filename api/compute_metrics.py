@@ -43,6 +43,13 @@ class handler(BaseHTTPRequestHandler):
 
         try:
             result = run(days=days)
+            # Then rebuild "What to fix" from the same answers. Its failure
+            # never fails the metrics job.
+            try:
+                from geo import fixes
+                result["fixes"] = fixes.refresh()
+            except Exception as e:
+                result["fixes"] = {"ok": False, "error": f"{type(e).__name__}: {e}"}
             self._json(200 if result.get("ok") else 500, result)
         except Exception as e:
             self._json(500, {"ok": False, "error": f"{type(e).__name__}: {e}"})

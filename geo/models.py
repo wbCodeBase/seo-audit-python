@@ -289,3 +289,28 @@ class DailyCompetitorMetric(Base):
     position_sum:  Mapped[float] = mapped_column(Float, default=0)
     position_n:    Mapped[int] = mapped_column(Integer, default=0)
     computed_at:   Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
+class Fix(Base):
+    """One recommended action for a client ("What to fix"), recomputed by
+    geo/fixes.py from recent answers. (client_id, kind, key) identifies the
+    same problem across refreshes, so a person's status (done / ignored)
+    survives. active=False = no longer detected in the latest refresh."""
+    __tablename__ = "fixes"
+    __table_args__ = (UniqueConstraint("client_id", "kind", "key", name="uq_fix"),)
+
+    id:                Mapped[int] = mapped_column(Integer, primary_key=True)
+    client_id:         Mapped[int] = mapped_column(ForeignKey("clients.id", ondelete="CASCADE"), index=True)
+    kind:              Mapped[str] = mapped_column(String(30))     # citation_gap | content_gap | losing_ground | crawler_blocked
+    key:               Mapped[str] = mapped_column(String(400))
+    title:             Mapped[str] = mapped_column(Text)
+    detail:            Mapped[str] = mapped_column(Text)
+    recommendation:    Mapped[str] = mapped_column(Text)
+    impact:            Mapped[str] = mapped_column(String(10))     # high | medium | low
+    score:             Mapped[float] = mapped_column(Float, default=0)
+    evidence:          Mapped[dict] = mapped_column(JSON, default=dict)
+    status:            Mapped[str] = mapped_column(String(20), default="open")   # open | in_progress | done | ignored
+    status_changed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    active:            Mapped[bool] = mapped_column(Boolean, default=True)
+    first_seen_at:     Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    last_seen_at:      Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)

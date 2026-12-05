@@ -11,6 +11,10 @@ Local / server entry point (also what the Docker app container runs):
   python -m geo remove-member EMAIL CLIENT
   python -m geo invite EMAIL admin               grant admin now, or on first sign-in if not signed up yet
   python -m geo invite EMAIL CLIENT [viewer|editor|manager]
+  python -m geo fixes [CLIENT_ID]               rebuild "What to fix" (all clients, or one)
+  python -m geo browser-login chatgpt|claude   sign in once in a visible browser (Live check browser engines)
+  python -m geo ask ENGINE "PROMPT" [CLIENT_ID]  one live answer as JSON, nothing saved
+                                                 (ENGINE: chatgpt_browser, claude_browser, chatgpt, claude, …)
 """
 import json
 import os
@@ -46,6 +50,28 @@ def main(argv):
         result = sync_only()
         _print(result)
         return 0 if result.get("ok") else 1
+
+    if cmd == "fixes" and len(args) in (1, 2):
+        from geo import fixes
+        result = fixes.refresh(client_id=int(args[1]) if len(args) == 2 else None)
+        _print(result)
+        return 0 if result.get("ok") else 1
+
+    if cmd == "browser-login" and len(args) == 2:
+        from geo import browser
+        try:
+            where = browser.login(f"{args[1]}_browser" if not args[1].endswith("_browser") else args[1])
+        except browser.BrowserError as e:
+            print(f"Error: {e}")
+            return 1
+        print(f"Saved the session in {where}")
+        return 0
+
+    if cmd == "ask" and len(args) in (3, 4):
+        from geo import live
+        result = live.check(args[2], args[1], client_id=int(args[3]) if len(args) == 4 else None)
+        _print(result)
+        return 0 if not result.get("error") else 1
 
     if cmd == "metrics":
         from geo import metrics
