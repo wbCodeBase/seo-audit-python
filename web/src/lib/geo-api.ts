@@ -11,6 +11,8 @@ export type GeoAction =
   | { action: "task"; run_id: string; question_id: number; app: string; repeat: number; client_id?: number }
   | { action: "finish"; run_id: string; metrics: boolean; client_id?: number }
   | { action: "fixes_refresh"; client_id: number }
+  | { action: "site_audit_run"; client_id: number; trigger: "manual" | "cron" }
+  | { action: "site_audit_plan" }
   | { action: "live_engines" }
   | { action: "live_check"; prompt: string; engine: string; client_id: number };
 

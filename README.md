@@ -231,6 +231,40 @@ docker compose run --rm app python -m geo run   # real run against local DB
 The `app` container reads API keys from `.env` but always uses the local `db`
 service, never Supabase.
 
+### 8. Site audit (technical / SEO)
+
+A per-client crawl of the website, in the platform under **Site audit**. It's
+**off for every client** until an admin enables it in **Settings → Site audit**
+(also: max pages 1–100, and weekly / monthly / manual-only schedule).
+
+- **What it checks:** ~45 checks in 7 categories: crawling & indexing (robots.txt,
+  sitemap, noindex, canonicals, orphan and deep pages, soft 404), on-page (titles,
+  meta descriptions, H1, alt text, lang, viewport), content (thin, duplicate),
+  links (broken internal/external, redirects, chains, 5xx), speed (server
+  response, HTML size, PageSpeed + Core Web Vitals with `PAGESPEED_API_KEY`),
+  HTTPS & security (https, http→https, www duplicate, mixed content, HSTS,
+  headers), structured data, Open Graph, llms.txt, favicon. Catalog, fix text
+  and scoring formula: `geo/site/checks.py`.
+- **Fix suggestions:** every issue carries why it matters, how to fix it, an
+  example snippet where useful, and the exact affected URLs (with the pages
+  that link to a broken URL).
+- **Tracking:** each audit stores its scores and a pass/fail per check
+  (`site_audits`, `site_audit_results`). Issues (`site_issues`) keep the status
+  your team sets. The next audit **verifies** it: still failing → a "done"
+  issue reopens ("came back"); passing → marked fixed with the date. "Ignored"
+  is never changed by an audit.
+- **Who can do what:** everyone with access sees it; editors change issue
+  status; admins and the client's managers press **Run audit**.
+- **Schedule:** `/api/cron/site-audit` audits whichever enabled clients are due
+  (weekly / monthly): daily on Vercel (`web/vercel.json`), hourly on the VPS
+  (`deploy/scheduler.sh`).
+- **Time limit:** one audit is one request to the engine. The crawl stops at
+  `SITE_AUDIT_TIME_BUDGET` seconds (default 50 on Vercel, 200 elsewhere) and the
+  page says "ran out of time after N pages" if it didn't reach the page limit.
+- **Command line:** `python -m geo site-audit CLIENT_ID` (saved), or
+  `python -m geo site-crawl https://example.com 25` (any site, printed only).
+- **Setup:** `alembic upgrade head` (migration 0006). Nothing else is required.
+
 ### Changing the schema
 
 Edit `geo/models.py`, then add a migration in `alembic/versions/`

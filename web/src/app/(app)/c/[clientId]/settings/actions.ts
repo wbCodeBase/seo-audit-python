@@ -49,3 +49,27 @@ export async function updateTracking(clientId: number, _: ActionResult, formData
   revalidatePath(`/c/${clientId}`, "layout");
   return { ok: "Saved. The next run uses these engines and stops before passing the budget." };
 }
+
+/** Technical / SEO site audit for this client: on/off (admins only), page
+ *  limit and how often the scheduled audit runs. */
+export async function updateSiteAudit(clientId: number, _: ActionResult, formData: FormData): Promise<ActionResult> {
+  await requireAdmin();
+  const enabled = formData.get("enabled") === "on";
+  const maxPages = Number(formData.get("max_pages"));
+  const frequency = String(formData.get("frequency") ?? "weekly");
+  if (!Number.isInteger(maxPages) || maxPages < 1 || maxPages > 100) return { error: "Pages must be a whole number from 1 to 100." };
+  if (!["off", "weekly", "monthly"].includes(frequency)) return { error: "Choose how often to audit." };
+  const supabase = await createClient();
+  const { error } = await supabase.from("clients").update({
+    site_audit_enabled: enabled,
+    site_audit_max_pages: maxPages,
+    site_audit_frequency: frequency,
+    updated_at: new Date().toISOString(),
+  }).eq("id", clientId);
+  if (error) {
+    if (/site_audit/.test(error.message ?? "")) return { error: "Run the database update first (alembic upgrade head)." };
+    return { error: friendlyError(error) };
+  }
+  revalidatePath("/", "layout");
+  return { ok: enabled ? "Saved. Site audit is on: run the first audit from the Site audit page." : "Saved. Site audit is off." };
+}

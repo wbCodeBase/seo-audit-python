@@ -9,7 +9,7 @@ import { ActionForm } from "@/components/action-form";
 import { PageHeader } from "@/components/ui/page-header";
 import { Panel } from "@/components/ui/panel";
 import { EmptyState } from "@/components/ui/empty-state";
-import { updateClient, updateTracking } from "./actions";
+import { updateClient, updateSiteAudit, updateTracking } from "./actions";
 
 export const metadata: Metadata = { title: "Settings" };
 
@@ -30,8 +30,9 @@ export default async function SettingsPage(props: PageProps<"/c/[clientId]/setti
   const supabase = await createClient();
 
   const since = shiftDays(todayIST(), -60);
-  const [{ data: full }, { data: answers }] = await Promise.all([
+  const [{ data: full }, { data: site, error: siteError }, { data: answers }] = await Promise.all([
     supabase.from("clients").select("aliases, engines, monthly_budget_usd").eq("id", client.id).maybeSingle(),
+    supabase.from("clients").select("site_audit_enabled, site_audit_max_pages, site_audit_frequency").eq("id", client.id).maybeSingle(),
     supabase.from("answers").select("run_id, error, ai_app").eq("client_id", client.id)
       .gte("created_at", since).limit(5000),
   ]);
@@ -116,6 +117,35 @@ export default async function SettingsPage(props: PageProps<"/c/[clientId]/setti
           </ActionForm>
         </Panel>
       </div>
+
+      <Panel title="Site audit" description={`Technical and SEO crawl of ${client.domain}, with issues tracked over time. Off until you enable it.`}>
+        {siteError ? (
+          <p className="text-sm text-ink-2">Run the database update on the server first: <code className="rounded bg-surface-2 px-1.5 py-0.5 font-mono text-xs">alembic upgrade head</code>.</p>
+        ) : (
+          <ActionForm action={updateSiteAudit.bind(null, client.id)} className="flex flex-wrap items-end gap-4">
+            <label className="flex items-center gap-2.5 rounded-lg border border-line px-3 py-2 text-sm hover:bg-surface-2">
+              <input type="checkbox" name="enabled" defaultChecked={site?.site_audit_enabled ?? false} className="accent-[var(--accent)]" />
+              <span className="font-medium">Enable site audit for this client</span>
+            </label>
+            <div className="w-32">
+              <label className="label" htmlFor="s-pages">Max pages</label>
+              <input id="s-pages" name="max_pages" type="number" min="1" max="100" step="1" className="input" defaultValue={site?.site_audit_max_pages ?? 100} />
+            </div>
+            <div className="w-48">
+              <label className="label" htmlFor="s-freq">Scheduled audit</label>
+              <select id="s-freq" name="frequency" className="input" defaultValue={site?.site_audit_frequency ?? "weekly"}>
+                <option value="weekly">Every week</option>
+                <option value="monthly">Every month</option>
+                <option value="off">Manual only</option>
+              </select>
+            </div>
+            <button className="btn-primary">Save</button>
+            <p className="basis-full text-xs text-muted">
+              Clients see a Site audit page in their menu once this is on. Admins and the client&apos;s managers can run an audit any time; editors can mark issues done or ignored. Core Web Vitals need PAGESPEED_API_KEY on the engine server.
+            </p>
+          </ActionForm>
+        )}
+      </Panel>
 
       <Panel title="Run history" description="Last 60 days · nightly runs start at 21:00 IST; Run now appears here too" flush>
         {(runs ?? []).length === 0 ? (

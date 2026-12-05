@@ -11,6 +11,9 @@ export const GridIcon = ({ className }: P) => (
 export const TargetIcon = ({ className }: P) => (
   <svg {...s(className)}><circle cx="12" cy="12" r="8" /><circle cx="12" cy="12" r="4" /><circle cx="12" cy="12" r="0.5" fill="currentColor" /></svg>
 );
+export const AuditIcon = ({ className }: P) => (
+  <svg {...s(className)}><path d="M14 3H6v18h6" /><path d="M14 3l4 4v3" /><path d="M9 8h4M9 12h3" /><circle cx="16.5" cy="16.5" r="3" /><path d="m21 21-2.4-2.4" /></svg>
+);
 export const QuestionIcon = ({ className }: P) => (
   <svg {...s(className)}><path d="M4 5h16v11H9l-5 4z" /><path d="M10 9a2 2 0 1 1 2.5 1.9c-.4.1-.5.4-.5.8v.3M12 13.5h.01" /></svg>
 );

@@ -162,3 +162,71 @@ export interface Fix {
   first_seen_at: string;
   last_seen_at: string;
 }
+
+// ── Technical / SEO site audit (geo/site) ─────────────────────────────────
+
+export type SiteSeverity = "critical" | "high" | "medium" | "low";
+export type SiteCategory = "indexing" | "onpage" | "content" | "links" | "performance" | "security" | "structured";
+
+export interface SiteIssueItem {
+  url: string;
+  detail: string;
+  sources?: string[];
+}
+
+export interface SiteIssue {
+  id: number;
+  client_id: number;
+  check: string;
+  category: SiteCategory;
+  severity: SiteSeverity;
+  title: string;
+  why: string;
+  fix: string;
+  snippet: string | null;
+  summary: string;
+  affected: number;
+  affected_before: number | null;
+  items: SiteIssueItem[];
+  status: FixStatus;
+  status_changed_at: string | null;
+  active: boolean;
+  first_seen_at: string;
+  last_seen_at: string;
+  resolved_at: string | null;
+  reopened_at: string | null;
+}
+
+export interface SiteAuditPage {
+  url: string;
+  status: number;
+  ms: number;
+  depth: number | null;
+  title: string;
+  words: number | null;
+  noindex: boolean;
+  redirect: string | null;
+  issues: string[];
+}
+
+export interface SiteAudit {
+  id: string;
+  client_id: number;
+  trigger: "manual" | "cron";
+  status: "running" | "done" | "failed";
+  start_url: string;
+  max_pages: number;
+  pages_crawled: number;
+  score: number | null;
+  scores: Partial<Record<SiteCategory, number>>;
+  counts: Partial<Record<SiteSeverity, number>>;
+  stats: {
+    duration_s?: number; time_budget?: number; links_unchecked?: number; truncated?: boolean; timed_out?: boolean; html_pages?: number; sitemap_urls?: number;
+    links_checked?: number; final_url?: string; checks_run?: number; checks_passed?: number;
+    issues_new?: number; issues_reopened?: number; issues_resolved?: number;
+    pagespeed?: { score: number; lcp_ms: number | null; cls: number | null; tbt_ms: number | null } | null;
+  };
+  error: string | null;
+  started_at: string;
+  finished_at: string | null;
+}

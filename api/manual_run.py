@@ -10,6 +10,9 @@ a small piece of work so it stays well inside the serverless time limit:
                                                             → one AI answer saved
   {"action": "finish", "run_id": "...", "metrics": true}    → run closed, sheet + metrics updated
   {"action": "fixes_refresh", "client_id": 5}                → rebuild that client's "What to fix" list
+  {"action": "site_audit_run", "client_id": 5, "trigger": "manual"}
+                                                            → crawl + check that client's website (geo/site), ≤ ~4 min
+  {"action": "site_audit_plan"}                             → clients whose weekly / monthly site audit is due
   {"action": "live_engines"}                                → engines the Live check tool can use
   {"action": "live_check", "prompt": "...", "engine": "chatgpt_browser", "client_id": 5}
                                                             → one ad-hoc answer, brands marked, NOT saved
@@ -84,6 +87,16 @@ class handler(BaseHTTPRequestHandler):
             elif action == "fixes_refresh":
                 from geo import fixes
                 result = fixes.refresh(client_id=_int(body, "client_id"))
+            elif action in ("site_audit_run", "site_audit_plan"):
+                from geo.site import runner
+                try:
+                    if action == "site_audit_plan":
+                        result = runner.plan()
+                    else:
+                        trigger = body.get("trigger") if body.get("trigger") in ("manual", "cron") else "manual"
+                        result = runner.run(_int(body, "client_id"), trigger=trigger)
+                except runner.SiteAuditError as e:
+                    return self._json(422, {"ok": False, "error": str(e)})
             elif action == "live_engines":
                 from geo import live
                 result = {"ok": True, "engines": live.engines()}

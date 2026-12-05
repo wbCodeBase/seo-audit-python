@@ -6,7 +6,7 @@ import { useEffect, useRef, useState, type ComponentType } from "react";
 import type { MemberRole } from "@/lib/types";
 import { REAL_VIEW_ENABLED } from "@/lib/features";
 import {
-  AnswerIcon, BuildingIcon, ChartIcon, ChevronIcon, CloseIcon, CoinIcon, CompareIcon, GearIcon, GridIcon,
+  AnswerIcon, AuditIcon, BuildingIcon, ChartIcon, ChevronIcon, CloseIcon, CoinIcon, CompareIcon, GearIcon, GridIcon,
   LogoutIcon, MenuIcon, PulseIcon, QuestionIcon, ShieldIcon, TargetIcon, UsersIcon,
 } from "./icons";
 import { ThemeToggle } from "./theme-toggle";
@@ -18,6 +18,8 @@ export interface SidebarProps {
   memberRoles: Record<number, MemberRole>;
   clients: { id: number; name: string; domain: string }[];
   openFixes: Record<number, number>;
+  /** Clients with the site audit enabled → open site issues (badge). */
+  siteAudit: Record<number, number>;
   email: string;
   theme: "light" | "dark";
 }
@@ -132,7 +134,7 @@ function NavGroup({ title, items, pathname, qs, onNavigate }: {
 }
 
 export function Sidebar(props: SidebarProps) {
-  const { role, memberRoles, clients, openFixes, email, theme } = props;
+  const { role, memberRoles, clients, openFixes, siteAudit, email, theme } = props;
   const params = useParams<{ clientId?: string }>();
   const pathname = usePathname();
   const search = useSearchParams();
@@ -147,6 +149,7 @@ export function Sidebar(props: SidebarProps) {
   const clientItems: Item[] = clientId ? [
     { href: base, label: "Overview", icon: GridIcon, exact: true },
     { href: `${base}/fixes`, label: "What to fix", icon: TargetIcon, badge: openFixes[clientId] },
+    ...(clientId in siteAudit ? [{ href: `${base}/site-audit`, label: "Site audit", icon: AuditIcon, badge: siteAudit[clientId] }] : []),
     { href: `${base}/questions`, label: "Questions", icon: QuestionIcon },
     { href: `${base}/answers`, label: "Answers", icon: AnswerIcon },
     { href: `${base}/competitors`, label: "Competitors", icon: UsersIcon },

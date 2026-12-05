@@ -45,6 +45,8 @@ USER_ROLES = ("admin", "client")
 MEMBER_ROLES = ("viewer", "editor", "manager")
 FREQUENCIES = ("daily", "weekly", "monthly")
 QUESTION_SOURCES = ("sheet", "platform")
+SITE_AUDIT_FREQUENCIES = ("off", "weekly", "monthly")   # off = only when someone presses Run audit
+SITE_AUDIT_MAX_PAGES = 100
 
 
 class Client(Base):
@@ -59,6 +61,10 @@ class Client(Base):
     # configured engine. Budget is USD per calendar month (IST); NULL = no cap.
     engines:            Mapped[list] = mapped_column(JSON, default=list)
     monthly_budget_usd: Mapped[float | None] = mapped_column(Float)
+    # Technical / SEO site audit (geo/site): off until an admin enables it.
+    site_audit_enabled:   Mapped[bool] = mapped_column(Boolean, default=False)
+    site_audit_max_pages: Mapped[int] = mapped_column(Integer, default=100)
+    site_audit_frequency: Mapped[str] = mapped_column(String(20), default="weekly")   # SITE_AUDIT_FREQUENCIES
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, onupdate=_now)
 
@@ -314,3 +320,74 @@ class Fix(Base):
     active:            Mapped[bool] = mapped_column(Boolean, default=True)
     first_seen_at:     Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
     last_seen_at:      Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
+# ── Technical / SEO site audit (geo/site) ───────────────────────────────────
+
+class SiteAudit(Base):
+    """One crawl of a client's website. scores = {category: 0-100};
+    counts = failed checks per severity; pages = compact list of crawled pages."""
+    __tablename__ = "site_audits"
+    __table_args__ = (Index("ix_site_audits_client_started", "client_id", "started_at"),)
+
+    id:            Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    client_id:     Mapped[int] = mapped_column(ForeignKey("clients.id", ondelete="CASCADE"))
+    trigger:       Mapped[str] = mapped_column(String(20), default="manual")   # manual | cron
+    status:        Mapped[str] = mapped_column(String(20), default="running")  # running | done | failed
+    start_url:     Mapped[str] = mapped_column(Text)
+    max_pages:     Mapped[int] = mapped_column(Integer, default=SITE_AUDIT_MAX_PAGES)
+    pages_crawled: Mapped[int] = mapped_column(Integer, default=0)
+    score:         Mapped[int | None] = mapped_column(Integer)
+    scores:        Mapped[dict] = mapped_column(JSON, default=dict)
+    counts:        Mapped[dict] = mapped_column(JSON, default=dict)
+    pages:         Mapped[list] = mapped_column(JSON, default=list)
+    stats:         Mapped[dict] = mapped_column(JSON, default=dict)
+    error:         Mapped[str | None] = mapped_column(Text)
+    started_at:    Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    finished_at:   Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class SiteAuditResult(Base):
+    """What one audit found for one check (pass / fail / na) — the history
+    behind each issue's trend."""
+    __tablename__ = "site_audit_results"
+    __table_args__ = (UniqueConstraint("audit_id", "check", name="uq_site_audit_result"),)
+
+    id:        Mapped[int] = mapped_column(Integer, primary_key=True)
+    audit_id:  Mapped[str] = mapped_column(ForeignKey("site_audits.id", ondelete="CASCADE"), index=True)
+    client_id: Mapped[int] = mapped_column(ForeignKey("clients.id", ondelete="CASCADE"), index=True)
+    check:     Mapped[str] = mapped_column(String(50))
+    status:    Mapped[str] = mapped_column(String(10))     # fail | pass | na
+    severity:  Mapped[str] = mapped_column(String(10))
+    affected:  Mapped[int] = mapped_column(Integer, default=0)
+
+
+class SiteIssue(Base):
+    """One tracked problem per client and check. Updated by every audit:
+    still failing → evidence refreshed (and reopened if someone had marked it
+    done); passing → active=False, resolved_at set, open/in-progress → done.
+    People change only status (editors and up)."""
+    __tablename__ = "site_issues"
+    __table_args__ = (UniqueConstraint("client_id", "check", name="uq_site_issue"),)
+
+    id:                Mapped[int] = mapped_column(Integer, primary_key=True)
+    client_id:         Mapped[int] = mapped_column(ForeignKey("clients.id", ondelete="CASCADE"), index=True)
+    check:             Mapped[str] = mapped_column(String(50))
+    category:          Mapped[str] = mapped_column(String(30))
+    severity:          Mapped[str] = mapped_column(String(10))
+    title:             Mapped[str] = mapped_column(Text)
+    why:               Mapped[str] = mapped_column(Text)
+    fix:               Mapped[str] = mapped_column(Text)
+    snippet:           Mapped[str | None] = mapped_column(Text)
+    summary:           Mapped[str] = mapped_column(Text, default="")
+    affected:          Mapped[int] = mapped_column(Integer, default=0)
+    affected_before:   Mapped[int | None] = mapped_column(Integer)    # previous audit's count, for "↓ 3"
+    items:             Mapped[list] = mapped_column(JSON, default=list)
+    status:            Mapped[str] = mapped_column(String(20), default="open")   # open | in_progress | done | ignored
+    status_changed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    active:            Mapped[bool] = mapped_column(Boolean, default=True)
+    first_seen_at:     Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    last_seen_at:      Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    resolved_at:       Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    reopened_at:       Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_audit_id:     Mapped[str | None] = mapped_column(ForeignKey("site_audits.id", ondelete="SET NULL"))

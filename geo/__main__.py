@@ -12,6 +12,8 @@ Local / server entry point (also what the Docker app container runs):
   python -m geo invite EMAIL admin               grant admin now, or on first sign-in if not signed up yet
   python -m geo invite EMAIL CLIENT [viewer|editor|manager]
   python -m geo fixes [CLIENT_ID]               rebuild "What to fix" (all clients, or one)
+  python -m geo site-audit CLIENT_ID             technical / SEO audit of that client's website (saved)
+  python -m geo site-crawl URL [MAX_PAGES]       same checks for any URL, printed only (default 25 pages)
   python -m geo browser-login chatgpt|claude   sign in once in a visible browser (Live check browser engines)
   python -m geo ask ENGINE "PROMPT" [CLIENT_ID]  one live answer as JSON, nothing saved
                                                  (ENGINE: chatgpt_browser, claude_browser, chatgpt, claude, …)
@@ -56,6 +58,28 @@ def main(argv):
         result = fixes.refresh(client_id=int(args[1]) if len(args) == 2 else None)
         _print(result)
         return 0 if result.get("ok") else 1
+
+    if cmd == "site-audit" and len(args) == 2:
+        from geo.site import runner
+        try:
+            result = runner.run(int(args[1]), trigger="manual")
+        except runner.SiteAuditError as e:
+            print(f"Error: {e}")
+            return 1
+        _print(result)
+        return 0 if result.get("ok") else 1
+
+    if cmd == "site-crawl" and len(args) in (2, 3):
+        # Dry run: crawl + checks for any URL, printed, nothing saved.
+        from geo.site import checks, crawler
+        crawl = crawler.crawl(args[1], int(args[2]) if len(args) == 3 else 25)
+        results = checks.run(crawl)
+        html = sum(1 for p in crawl["pages"] if p["status"] == 200 and "word_count" in p)
+        overall, cats = checks.score(results, html)
+        _print({"score": overall, "scores": cats, "pages": len(crawl["pages"]), "duration_s": crawl["duration_s"],
+                "issues": [{"check": r["check"], "severity": checks.severity_of(r), "summary": r["summary"],
+                            "examples": r["items"][:3]} for r in results if r["status"] == "fail"]})
+        return 0
 
     if cmd == "browser-login" and len(args) == 2:
         from geo import browser
